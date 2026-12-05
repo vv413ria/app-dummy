@@ -60,7 +60,7 @@ fun PantallaDetalle(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AssistChip(onClick = {}, label = { Text(estado.libro.autor) })
-                            AssistChip(onClick = {}, label = { Text("${estado.libro.year}") })
+                            AssistChip(onClick = {}, label = {Text("${estado.libro.year ?: "s/f"}") })
                         }
                         Text(
                             text = "ISBN ${estado.libro.isbn}",

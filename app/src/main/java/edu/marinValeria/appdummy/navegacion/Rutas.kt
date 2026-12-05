@@ -11,11 +11,15 @@ data object Inicio
 @Serializable
 data object Listado
 
-@Serializable
-data class Detalle(val id: Int)
+
 
 @Serializable
+data class Detalle(val id: String)   // v3 ahora String: las claves de Open Library son alfanuméricas
+@Serializable
 data object Favoritos
-// R19: los permisos son un destino mas del grafo
+// R14 v3: la pantalla Añadir libro tiene su propia ruta de navegación
+@Serializable
+data object NuevoLibro
+
 @Serializable
 data object Permisos

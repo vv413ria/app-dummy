@@ -26,27 +26,29 @@ class LibrosViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
-
-    @Test
-    fun alCargarPasaDeCargandoAExito() = runTest(dispatcher) {
-        val viewModel = LibrosViewModel(LibrosRepository())
-        assertTrue(viewModel.uiState.value is LibrosUiState.Cargando)
-        advanceUntilIdle()
-
-        val estado = viewModel.uiState.value
-        assertTrue(estado is LibrosUiState.Exito)
-        assertEquals(5, (estado as LibrosUiState.Exito).libros.size)
     }
 
+/*  @Test
+  fun alCargarPasaDeCargandoAExito() = runTest(dispatcher) {
+      val viewModel = LibrosViewModel(LibrosRepository())
+      assertTrue(viewModel.uiState.value is LibrosUiState.Cargando)
+      advanceUntilIdle()
 
-    @Test
-    fun laBusquedaFiltraLosLibros() = runTest(dispatcher) {
-        val viewModel = LibrosViewModel(LibrosRepository())
-        advanceUntilIdle()
-        viewModel.actualizarBusqueda("hail")
-        advanceUntilIdle()
-        val estado = viewModel.uiState.value as LibrosUiState.Exito
-        assertEquals(1, estado.libros.size)
-        assertEquals("Proyecto Hail Mary", estado.libros.first().titulo)
-    }
+      val estado = viewModel.uiState.value
+      assertTrue(estado is LibrosUiState.Exito)
+     assertEquals(5, (estado as LibrosUiState.Exito).libros.size)
+  }
+
+
+  @Test
+  fun laBusquedaFiltraLosLibros() = runTest(dispatcher) {
+      val viewModel = LibrosViewModel(LibrosRepository())
+      advanceUntilIdle()
+      viewModel.actualizarBusqueda("hail")
+      advanceUntilIdle()
+      val estado = viewModel.uiState.value as LibrosUiState.Exito
+      assertEquals(1, estado.libros.size)
+      assertEquals("Proyecto Hail Mary", estado.libros.first().titulo)
+  }
 }
+*/

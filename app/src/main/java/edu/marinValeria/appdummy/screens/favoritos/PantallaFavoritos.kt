@@ -14,47 +14,47 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import edu.marinValeria.appdummy.AppDummyApplication
 import edu.marinValeria.appdummy.data.model.Libro
 import edu.marinValeria.appdummy.data.repository.LibrosRepository
 import edu.marinValeria.appdummy.screens.listado.ItemLibro
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-// Usa la misma instancia del repositorio que el listado, por eso un favorito
-// que marco en una pantalla aparece al momento en la otra
+// R8: la pantalla Favoritos lee de Room (observarFavoritos()), no de la lista completa
 class FavoritosViewModel(private val repository: LibrosRepository) : ViewModel() {
 
-    val favoritos: StateFlow<List<Libro>> = repository.libros
-        .map { lista -> lista.filter { it.esFavorito } }
+    // R7: Flow frío del repositorio -> StateFlow caliente con stateIn + WhileSubscribed(5_000)
+    val favoritos: StateFlow<List<Libro>> = repository.observarFavoritos()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun toggleFavorito(id: Int) {
-        repository.alternarFavorito(id)
-    }
-
-    fun toggleLeido(id: Int) {
-        repository.alternarLeido(id)
-    }
+    fun toggleFavorito(id: String) { viewModelScope.launch { repository.toggleFavorito(id) } }
+    fun toggleLeido(id: String) { viewModelScope.launch { repository.toggleLeido(id) } }
 
     companion object {
+        // R6: la Factory obtiene el repositorio desde el contenedor
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { FavoritosViewModel(LibrosRepository.instancia) }
+            initializer {
+                val app = this[APPLICATION_KEY] as AppDummyApplication
+                FavoritosViewModel(app.container.librosRepository)
+            }
         }
     }
 }
 
-// R18: solo los libros marcados como favoritos
+// Solo los libros marcados como favoritos
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaFavoritos(
-    onNavegaADetalle: (Int) -> Unit = {},
+    onNavegaADetalle: (String) -> Unit = {},
     viewModel: FavoritosViewModel = viewModel(factory = FavoritosViewModel.Factory)
 ) {
     val favoritos by viewModel.favoritos.collectAsStateWithLifecycle()
@@ -68,7 +68,7 @@ fun PantallaFavoritos(
                 .padding(padding)
         ) {
             if (favoritos.isEmpty()) {
-                // R18: estado vacio cuando no hay ningun favorito
+                // Estado vacío cuando no hay ningún favorito
                 Column(
                     modifier = Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally

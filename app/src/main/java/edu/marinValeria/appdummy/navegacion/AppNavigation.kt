@@ -17,6 +17,7 @@ import edu.marinValeria.appdummy.screens.listado.PantallaListado
 import edu.marinValeria.appdummy.screens.detalle.PantallaDetalle
 import androidx.navigation.NavHostController
 import edu.marinValeria.appdummy.screens.permisos.PantallaGestionPermisos
+import edu.marinValeria.appdummy.screens.nuevolibro.PantallaNuevoLibro
 // R12: aqui viven el NavHost y el NavController
 @Composable
 fun AppNavigation(
@@ -65,6 +66,10 @@ fun AppNavigation(
                     }
                 )
             }
+            // R14 v3: ruta propia de la pantalla Añadir libro
+            composable<NuevoLibro> {
+                PantallaNuevoLibro(onVolver = { navController.navigateUp() })
+            }
             composable<Favoritos> {
                 PantallaFavoritos(
                     onNavegaADetalle = { id -> navController.navigate(Detalle(id = id)) }
@@ -73,7 +78,9 @@ fun AppNavigation(
             composable<Listado> {
                 PantallaListado(
                     onNavegaADetalle = { id -> navController.navigate(Detalle(id = id)) },
-                            onNavegaAPermisos = { navController.navigate(Permisos) }
+                    onNavegaAPermisos = { navController.navigate(Permisos) },
+                    // R14: el FAB del listado abre Añadir libro
+                    onNavegaANuevoLibro = { navController.navigate(NuevoLibro) }
                 )
             }
             composable<Detalle> {

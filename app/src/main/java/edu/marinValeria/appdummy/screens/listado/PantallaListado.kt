@@ -1,6 +1,5 @@
 package edu.marinValeria.appdummy.screens.listado
 
-import android.util.Patterns
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,23 +12,19 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import edu.marinValeria.appdummy.R
 import edu.marinValeria.appdummy.data.model.Libro
+import edu.marinValeria.appdummy.ui.componentes.CaratulaLibro
 import androidx.compose.runtime.*
-
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaListado(
-    onNavegaADetalle: (Int) -> Unit = {},
+    onNavegaADetalle: (String) -> Unit = {},
+    onNavegaANuevoLibro: () -> Unit = {},   // R14: el FAB abre la pantalla Añadir libro
     onNavegaAPermisos: () -> Unit = {},
     viewModel: LibrosViewModel = viewModel(factory = LibrosViewModel.Factory)
 ) {
@@ -37,11 +32,10 @@ fun PantallaListado(
     val busqueda by viewModel.busqueda.collectAsStateWithLifecycle()
     val autorSeleccionado by viewModel.autorSeleccionado.collectAsStateWithLifecycle()
     val autores by viewModel.autores.collectAsStateWithLifecycle()
-    //R8
     val snackbarHostState = remember { SnackbarHostState() }
-    val gridState = rememberLazyGridState() // R16: el estado del scroll se crea aqui para que sobreviva al cambio de pestaña
+    val gridState = rememberLazyGridState() // el estado del scroll se crea aquí para que sobreviva al cambio de pestaña
 
-    // R8 escucha los eventos del VM una sola vez
+    // Escucha los eventos del VM una sola vez (Snackbar)
     LaunchedEffect(Unit) {
         viewModel.eventos.collect { evento ->
             when (evento) {
@@ -51,11 +45,16 @@ fun PantallaListado(
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        // R14: FloatingActionButton que lleva a la pantalla Añadir libro
+        floatingActionButton = {
+            FloatingActionButton(onClick = onNavegaANuevoLibro) {
+                Icon(Icons.Default.Add, contentDescription = "Añadir libro")
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { Text("AppDummy") },
                 actions = {
-                    // R19: acceso a la pantalla de permisos
                     IconButton(onClick = onNavegaAPermisos) {
                         Icon(Icons.Default.Settings, contentDescription = "Permisos")
                     }
@@ -68,7 +67,7 @@ fun PantallaListado(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // R6: 3 estados de uiState
+            // Los 3 estados de uiState (R7: viene de un StateFlow creado con stateIn)
             when (val estado = uiState) {
 
                 LibrosUiState.Cargando -> {
@@ -88,17 +87,15 @@ fun PantallaListado(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(estado.mensaje, style = MaterialTheme.typography.bodyLarge)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = { viewModel.cargarLibros() }) { Text("Reintentar") }
                     }
                 }
 
                 is LibrosUiState.Exito -> {
                     Column {
-                        //R7: la pantalla solo avisará al ViewModel del texto nuevo
+                        // R21: la pantalla solo avisa al ViewModel; la búsqueda se resuelve en SQL
                         OutlinedTextField(
                             value = busqueda,
-                            onValueChange = { viewModel.actualizarBusqueda(it) }, //avisa al ViewModel de lo que se escribe, no lo gaurda la pantalla
+                            onValueChange = { viewModel.actualizarBusqueda(it) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -110,9 +107,9 @@ fun PantallaListado(
                                         Icon(Icons.Default.Clear, contentDescription = "Borrar búsqueda")
                                     }
                                 }
-                            }, singleLine = true)  // el buscador ocupa una sola linea y no crece al escribir
+                            }, singleLine = true)
 
-                        // R7: filtro por autor
+                        // Filtro por autor
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -126,7 +123,7 @@ fun PantallaListado(
                                 )
                             }
                         }
-                        if (estado.libros.isEmpty()) { //si esta vacio se muestra un icono y pinta un aviso
+                        if (estado.libros.isEmpty()) {
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
@@ -140,13 +137,13 @@ fun PantallaListado(
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
                                     Text(
-                                        "Sin resultados para \"$busqueda\"",
+                                        if (busqueda.isBlank()) "Todavía no hay libros. Pulsa + para añadir uno"
+                                        else "Sin resultados para \"$busqueda\"",
                                         style = MaterialTheme.typography.bodyLarge
                                     )
                                 }
                             }
                         } else {
-                            //si hay libros, se pintan en un grid de dos columnas
                             LazyVerticalGrid(
                                 state = gridState,
                                 columns = GridCells.Fixed(2),
@@ -168,20 +165,20 @@ fun PantallaListado(
                 }
             }
         }
+    }
 }
-}
+
 @Composable
 fun ItemLibro(
     libro: Libro,
-    onClick: (Int) -> Unit,
-    onToggleLeido: (Int) -> Unit,
-    onToggleFavorito: (Int) -> Unit
+    onClick: (String) -> Unit,
+    onToggleLeido: (String) -> Unit,
+    onToggleFavorito: (String) -> Unit
 ) {
     Card(
         onClick = { onClick(libro.id) },
-        modifier = Modifier.fillMaxWidth()           //altura fija porque hasta que no carga la portada Compose no sabe cuanto mide
+        modifier = Modifier.fillMaxWidth()
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -189,30 +186,16 @@ fun ItemLibro(
         ) {
             Text(libro.titulo, style = MaterialTheme.typography.titleSmall)
 
-            if (Patterns.WEB_URL.matcher(libro.cover).matches())
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(libro.cover)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "Portada de ${libro.titulo}",
-                    contentScale = ContentScale.Crop,
-                    // altura fija porque hasta que no carga la portada Compose no sabe cuanto mide
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(230.dp)
-                )
-            else //Si la url no es válida saldra la imagen por defecto
-                AsyncImage(
-                    model = R.drawable.nocover,
-                    contentDescription = "Portada de ${libro.titulo}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                )
+            // R13: portada con el componente reutilizable (placeholder y error incluidos)
+            CaratulaLibro(
+                url = libro.cover,
+                descripcion = "Portada de ${libro.titulo}",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(230.dp)   // altura fija: hasta que carga la portada Compose no sabe cuánto mide
+            )
             Text(
-                text = "${libro.autor} • ${libro.year}",
+                text = "${libro.autor} • ${libro.year ?: "s/f"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
