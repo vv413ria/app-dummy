@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit
 object RetrofitClient {
     private const val BASE_URL = "https://openlibrary.org/"
 
-    // R10: User-Agent identificativo de la app. PON AQUÍ TU EMAIL REAL
-    private const val USER_AGENT = "AppDummy/3.0 (NIA 10640502; contacto: tu-email@ejemplo.com)"
+    // R10: User-Agent identificativo de la app.
+    private const val USER_AGENT = "AppDummy/3.0 (NIA 10640502; contacto: valeriamarinferrandiz@gmail.com)"
 
     // R10: OkHttpClient con interceptor de User-Agent, HttpLoggingInterceptor y timeouts de 30 s.
     // R13: este mismo cliente lo comparte Coil (ver AppDummyApplication)
