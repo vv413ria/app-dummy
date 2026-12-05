@@ -13,12 +13,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import edu.marinValeria.appdummy.data.ObservadorConectividad
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class LibrosViewModel(
-    private val repository: LibrosRepository   // el ViewModel NO recibe Context
+    private val repository: LibrosRepository,
+    observador: ObservadorConectividad        // R19: sin Context en el ViewModel
 ) : ViewModel() {
-
     private val _busqueda = MutableStateFlow("")
     val busqueda: StateFlow<String> = _busqueda.asStateFlow()
 
@@ -46,7 +47,38 @@ class LibrosViewModel(
     // Eventos de un solo disparo (Snackbar): SharedFlow con replay = 0
     private val _eventos = MutableSharedFlow<LibrosEvento>(replay = 0, extraBufferCapacity = 1)
     val eventos: SharedFlow<LibrosEvento> = _eventos.asSharedFlow()
+    // R19: estado de la conexión para el banner
+    val hayConexion: StateFlow<Boolean> = observador.hayConexion
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    // R21: true mientras se sincroniza (alimenta el indicador del pull-to-refresh)
+    private val _estaSincronizando = MutableStateFlow(false)
+    val estaSincronizando: StateFlow<Boolean> = _estaSincronizando.asStateFlow()
+
+    init {
+        // R18: al abrir la app y cada vez que vuelve la conexión, se refrescan los caducados
+        viewModelScope.launch {
+            observador.hayConexion.filter { it }.collect { sincronizar() }
+        }
+    }
+
+    // R18/R21: forzar = true cuando lo pide el usuario con pull-to-refresh
+    fun sincronizar(forzar: Boolean = false) {
+        if (_estaSincronizando.value) return
+        viewModelScope.launch {
+            _estaSincronizando.value = true
+            try {
+                val resultado = repository.sincronizarBiblioteca(forzar)
+                if (forzar) {
+                    val mensaje = resultado.error?.let { "No se pudo sincronizar: $it" }
+                        ?: "Sincronizado: ${resultado.actualizados} actualizados, ${resultado.fallidos} sin cambios"
+                    _eventos.emit(LibrosEvento.MostrarSnackbar(mensaje))
+                }
+            } finally {
+                _estaSincronizando.value = false
+            }
+        }
+    }
     fun actualizarBusqueda(texto: String) { _busqueda.value = texto }
     fun seleccionarAutor(autor: String) { _autorSeleccionado.value = autor }
 
@@ -77,7 +109,10 @@ class LibrosViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as AppDummyApplication
-                LibrosViewModel(app.container.librosRepository)
+                LibrosViewModel(
+                    app.container.librosRepository,
+                    app.container.observadorConectividad
+                )
             }
         }
     }

@@ -6,19 +6,21 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.marinValeria.appdummy.data.model.Libro
+import edu.marinValeria.appdummy.ui.componentes.BannerSinConexion
 import edu.marinValeria.appdummy.ui.componentes.CaratulaLibro
-import androidx.compose.runtime.*
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,6 +34,8 @@ fun PantallaListado(
     val busqueda by viewModel.busqueda.collectAsStateWithLifecycle()
     val autorSeleccionado by viewModel.autorSeleccionado.collectAsStateWithLifecycle()
     val autores by viewModel.autores.collectAsStateWithLifecycle()
+    val hayConexion by viewModel.hayConexion.collectAsStateWithLifecycle()             // R19
+    val estaSincronizando by viewModel.estaSincronizando.collectAsStateWithLifecycle() // R21
     val snackbarHostState = remember { SnackbarHostState() }
     val gridState = rememberLazyGridState() // el estado del scroll se crea aquí para que sobreviva al cambio de pestaña
 
@@ -43,6 +47,7 @@ fun PantallaListado(
             }
         }
     }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         // R14: FloatingActionButton que lleva a la pantalla Añadir libro
@@ -62,102 +67,113 @@ fun PantallaListado(
             )
         }
     ) { paddingValues ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Los 3 estados de uiState (R7: viene de un StateFlow creado con stateIn)
-            when (val estado = uiState) {
+            BannerSinConexion(visible = !hayConexion)             // R20
 
-                LibrosUiState.Cargando -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
+            PullToRefreshBox(                                      // R21
+                isRefreshing = estaSincronizando,
+                onRefresh = { viewModel.sincronizar(forzar = true) },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // Los 3 estados de uiState (R7: viene de un StateFlow creado con stateIn)
+                when (val estado = uiState) {
 
-                is LibrosUiState.Error -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            Icons.Default.ErrorOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(estado.mensaje, style = MaterialTheme.typography.bodyLarge)
+                    LibrosUiState.Cargando -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
-                }
 
-                is LibrosUiState.Exito -> {
-                    Column {
-                        // R21: la pantalla solo avisa al ViewModel; la búsqueda se resuelve en SQL
-                        OutlinedTextField(
-                            value = busqueda,
-                            onValueChange = { viewModel.actualizarBusqueda(it) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            placeholder = { Text("Buscar libros...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            trailingIcon = {
-                                AnimatedVisibility(visible = busqueda.isNotEmpty()) {
-                                    IconButton(onClick = { viewModel.actualizarBusqueda("") }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Borrar búsqueda")
+                    is LibrosUiState.Error -> {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(estado.mensaje, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+
+                    is LibrosUiState.Exito -> {
+                        Column {
+                            // R21: la pantalla solo avisa al ViewModel; la búsqueda se resuelve en SQL
+                            OutlinedTextField(
+                                value = busqueda,
+                                onValueChange = { viewModel.actualizarBusqueda(it) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                placeholder = { Text("Buscar libros...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    AnimatedVisibility(visible = busqueda.isNotEmpty()) {
+                                        IconButton(onClick = { viewModel.actualizarBusqueda("") }) {
+                                            Icon(Icons.Default.Clear, contentDescription = "Borrar búsqueda")
+                                        }
+                                    }
+                                },
+                                singleLine = true
+                            )
+
+                            // Filtro por autor
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            ) {
+                                items(autores) { autor ->
+                                    FilterChip(
+                                        selected = autor == autorSeleccionado,
+                                        onClick = { viewModel.seleccionarAutor(autor) },
+                                        label = { Text(autor) }
+                                    )
+                                }
+                            }
+
+                            if (estado.libros.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            Icons.Default.SearchOff,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(64.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Text(
+                                            if (busqueda.isBlank()) "Todavía no hay libros. Pulsa + para añadir uno"
+                                            else "Sin resultados para \"$busqueda\"",
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
                                     }
                                 }
-                            }, singleLine = true)
-
-                        // Filtro por autor
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        ) {
-                            items(autores) { autor ->
-                                FilterChip(
-                                    selected = autor == autorSeleccionado,
-                                    onClick = { viewModel.seleccionarAutor(autor) },
-                                    label = { Text(autor) }
-                                )
-                            }
-                        }
-                        if (estado.libros.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        Icons.Default.SearchOff,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(64.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Text(
-                                        if (busqueda.isBlank()) "Todavía no hay libros. Pulsa + para añadir uno"
-                                        else "Sin resultados para \"$busqueda\"",
-                                        style = MaterialTheme.typography.bodyLarge
-                                    )
-                                }
-                            }
-                        } else {
-                            LazyVerticalGrid(
-                                state = gridState,
-                                columns = GridCells.Fixed(2),
-                                contentPadding = PaddingValues(8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(estado.libros, key = { it.id }) { libro ->
-                                    ItemLibro(
-                                        libro = libro,
-                                        onClick = onNavegaADetalle,
-                                        onToggleLeido = { viewModel.toggleLeido(it) },
-                                        onToggleFavorito = { viewModel.toggleFavorito(it) }
-                                    )
+                            } else {
+                                LazyVerticalGrid(
+                                    state = gridState,
+                                    columns = GridCells.Fixed(2),
+                                    contentPadding = PaddingValues(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(estado.libros, key = { it.id }) { libro ->
+                                        ItemLibro(
+                                            libro = libro,
+                                            onClick = onNavegaADetalle,
+                                            onToggleLeido = { viewModel.toggleLeido(it) },
+                                            onToggleFavorito = { viewModel.toggleFavorito(it) }
+                                        )
+                                    }
                                 }
                             }
                         }

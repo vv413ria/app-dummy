@@ -16,4 +16,6 @@ class LocalDataSource(private val dao: LibrosDao) {
     suspend fun upsertConservandoFavorito(libros: List<Libro>) = dao.upsertConservandoFavorito(libros)
     suspend fun toggleFavorito(id: String) = dao.toggleFavorito(id)
     suspend fun toggleLeido(id: String) = dao.toggleLeido(id)
+
+    suspend fun obtenerCaducados(limite: Long): List<Libro> = dao.obtenerCaducados(limite) // R17
 }

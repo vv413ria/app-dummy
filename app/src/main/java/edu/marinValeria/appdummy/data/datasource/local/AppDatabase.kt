@@ -8,7 +8,8 @@ import androidx.room.TypeConverters
 import edu.marinValeria.appdummy.data.model.Libro
 
 // R4: @Database con exportSchema = true (el esquema se exporta a app/schemas)
-@Database(entities = [Libro::class], version = 1, exportSchema = true)
+// R16: versión 2 porque Libro tiene una columna nueva (actualizado_en)
+@Database(entities = [Libro::class], version = 2, exportSchema = true)
 @TypeConverters(Converters::class) // R3: converters registrados en la base de datos
 abstract class AppDatabase : RoomDatabase() {
     abstract fun librosDao(): LibrosDao
@@ -31,4 +32,5 @@ abstract class AppDatabase : RoomDatabase() {
                     .also { INSTANCE = it }
             }
     }
+
 }

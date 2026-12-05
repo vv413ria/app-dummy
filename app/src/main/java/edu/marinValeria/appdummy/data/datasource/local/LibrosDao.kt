@@ -31,11 +31,17 @@ interface LibrosDao {
     )
     fun observarPorTitulo(busqueda: String, autor: String): Flow<List<Libro>>
 
+    // Para los chips de filtro por autor del listado
     @Query("SELECT DISTINCT autor FROM libros WHERE autor != '' ORDER BY autor ASC")
     fun observarAutores(): Flow<List<String>>
 
+    // ─── Lecturas puntuales (suspend) ─────────────────────────────────────
     @Query("SELECT * FROM libros WHERE id = :id")
     suspend fun obtenerPorId(id: String): Libro?
+
+    // R17: libros cuya última sincronización es anterior al límite
+    @Query("SELECT * FROM libros WHERE actualizado_en < :limite")
+    suspend fun obtenerCaducados(limite: Long): List<Libro>
 
     // ─── R2: escrituras suspend ───────────────────────────────────────────
     // IGNORE: si el libro ya existe no lo toca. Devuelve -1 por cada fila ignorada
@@ -43,12 +49,14 @@ interface LibrosDao {
     suspend fun insertarIgnorando(libros: List<Libro>): List<Long>
 
     // Actualiza SOLO los campos que vienen de la API (no toca es_favorito ni leido)
+    // R16: también actualiza actualizado_en
     @Query(
         """UPDATE libros SET titulo = :titulo, autor = :autor, year = :year,
-           isbn = :isbn, cover = :cover WHERE id = :id"""
+           isbn = :isbn, cover = :cover, actualizado_en = :actualizadoEn WHERE id = :id"""
     )
     suspend fun actualizarDesdeRed(
-        id: String, titulo: String, autor: String, year: Int?, isbn: String, cover: String?
+        id: String, titulo: String, autor: String, year: Int?, isbn: String,
+        cover: String?, actualizadoEn: Long
     )
 
     @Query("UPDATE libros SET es_favorito = NOT es_favorito WHERE id = :id")
@@ -69,7 +77,8 @@ interface LibrosDao {
                     autor = libro.autor,
                     year = libro.year,
                     isbn = libro.isbn,
-                    cover = libro.cover
+                    cover = libro.cover,
+                    actualizadoEn = libro.actualizadoEn
                 )
             }
         }

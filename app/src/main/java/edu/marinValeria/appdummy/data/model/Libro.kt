@@ -18,5 +18,7 @@ data class Libro(
     val isbn: String = "",
     val cover: String? = null,
     @ColumnInfo(name = "es_favorito") val esFavorito: Boolean = false,
-    val leido: Boolean = false
+    val leido: Boolean = false,
+    // R16: cuándo se sincronizó por última vez con Open Library (millis). 0 = nunca
+    @ColumnInfo(name = "actualizado_en") val actualizadoEn: Long = 0L
 )
