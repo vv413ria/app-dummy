@@ -21,6 +21,7 @@ import edu.marinValeria.appdummy.data.model.Libro
 import edu.marinValeria.appdummy.ui.componentes.BannerSinConexion
 import edu.marinValeria.appdummy.ui.componentes.CaratulaLibro
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -200,7 +201,13 @@ fun ItemLibro(
                 .fillMaxWidth()
                 .padding(8.dp)
         ) {
-            Text(libro.titulo, style = MaterialTheme.typography.titleSmall)
+            Text(
+                libro.titulo,
+                style = MaterialTheme.typography.titleSmall,
+                minLines = 2,                       // siempre ocupa 2 líneas -> tarjetas iguales
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
             // R13: portada con el componente reutilizable (placeholder y error incluidos)
             CaratulaLibro(
@@ -213,8 +220,10 @@ fun ItemLibro(
             Text(
                 text = "${libro.autor} • ${libro.year ?: "s/f"}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
